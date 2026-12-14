@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,6 +91,7 @@ fun SlideshowHudOverlay(
                             colors = listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent),
                         ),
                     )
+                    .consumeHudContainerTaps(onUserInteraction)
                     .systemBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -215,6 +218,7 @@ fun SlideshowHudOverlay(
                         onUserInteraction()
                         onVolumeChange(vol)
                     },
+                    modifier = Modifier.consumeHudContainerTaps(onUserInteraction),
                     compact = true,
                 )
             }
@@ -228,7 +232,8 @@ fun SlideshowHudOverlay(
                     .systemBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 18.dp)
                     .widthIn(max = 980.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .consumeHudContainerTaps(onUserInteraction),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
@@ -335,3 +340,13 @@ fun SlideshowHudOverlay(
         }
     }
 }
+
+internal fun onHudContainerTap(currentVisible: Boolean, currentTick: Int): Pair<Boolean, Int> =
+    currentVisible to (currentTick + 1)
+
+private fun Modifier.consumeHudContainerTaps(onUserInteraction: () -> Unit): Modifier =
+    pointerInput(Unit) {
+        detectTapGestures(
+            onTap = { onUserInteraction() },
+        )
+    }

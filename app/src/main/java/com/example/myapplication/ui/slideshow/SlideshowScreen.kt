@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.myapplication.data.music.MediaCommand
 import com.example.myapplication.model.FramePhoto
 import com.example.myapplication.model.PhotoFilter
@@ -78,6 +80,30 @@ fun SlideshowScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    var isForeground by remember { mutableStateOf(true) }
+
+    val hideSystemBarsAndWakeLock: () -> Unit = remember(context, view) {
+        {
+            val activity = context.findActivity()
+            val window = activity?.window
+            val insetsController = window?.let { WindowCompat.getInsetsController(it, view) }
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            insetsController?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insetsController?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        isForeground = true
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isForeground = true
+        hideSystemBarsAndWakeLock()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        isForeground = false
+    }
 
     // Keep screen awake & hide system bars only during immersive slideshow
     DisposableEffect(context, view) {
@@ -85,10 +111,7 @@ fun SlideshowScreen(
         val window = activity?.window
         val insetsController = window?.let { WindowCompat.getInsetsController(it, view) }
 
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        insetsController?.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        insetsController?.hide(WindowInsetsCompat.Type.systemBars())
+        hideSystemBarsAndWakeLock()
 
         onDispose {
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -96,14 +119,15 @@ fun SlideshowScreen(
         }
     }
 
-    // Automatic slide progression timer
+    // Automatic slide progression timer (paused automatically when app is backgrounded)
     LaunchedEffect(
+        isForeground,
         uiState.isPlaying,
         uiState.settings.interval,
         uiState.currentPhotoIndex,
         uiState.photos.size,
     ) {
-        if (uiState.isPlaying && uiState.photos.size > 1) {
+        if (shouldRunSlideshowTicker(isForeground, uiState.isPlaying, uiState.photos.size)) {
             delay(uiState.settings.interval.seconds * 1000L)
             onNextPhoto()
         }
@@ -166,14 +190,18 @@ fun SlideshowScreen(
                 .align(Alignment.BottomStart)
                 .padding(32.dp),
         ) {
-            AmbientClockWidget()
+            AmbientClockWidget(isForeground = isForeground)
         }
 
         SlideshowHudOverlay(
             visible = hudVisible,
             musicPanelExpanded = musicPanelExpanded,
             uiState = uiState,
-            onUserInteraction = { interactionTick++ },
+            onUserInteraction = {
+                val (nextVisible, nextTick) = onHudContainerTap(hudVisible, interactionTick)
+                hudVisible = nextVisible
+                interactionTick = nextTick
+            },
             onToggleMusicPanel = { musicPanelExpanded = !musicPanelExpanded },
             onExitSlideshow = onExitSlideshow,
             onPreviousPhoto = onPreviousPhoto,
@@ -232,13 +260,13 @@ private fun KenBurnsPhotoStage(
 }
 
 @Composable
-private fun AmbientClockWidget() {
+private fun AmbientClockWidget(isForeground: Boolean) {
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.US) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
+    LaunchedEffect(isForeground) {
+        while (isForeground) {
             now = LocalDateTime.now()
             delay(15_000L)
         }
@@ -292,6 +320,12 @@ private fun buildPhotoTransition(effect: TransitionEffect): ContentTransform =
                     fadeOut(animationSpec = tween(800)))
         }
     }
+
+internal fun shouldRunSlideshowTicker(
+    isForeground: Boolean,
+    isPlaying: Boolean,
+    photoCount: Int,
+): Boolean = isForeground && isPlaying && photoCount > 1
 
 private tailrec fun Context.findActivity(): Activity? =
     when (this) {

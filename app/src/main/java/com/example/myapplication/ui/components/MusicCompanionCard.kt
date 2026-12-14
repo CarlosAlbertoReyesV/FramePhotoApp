@@ -29,6 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -160,9 +164,15 @@ fun MusicCompanionCard(
                     contentDescription = "Media volume",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                var sliderPosition by remember(musicState.currentVolume) {
+                    mutableFloatStateOf(musicState.currentVolume.toFloat())
+                }
                 Slider(
-                    value = musicState.currentVolume.toFloat(),
-                    onValueChange = { onVolumeChange(it.roundToInt()) },
+                    value = sliderPosition,
+                    onValueChange = { raw ->
+                        sliderPosition = raw
+                        onVolumeChange(raw.roundToInt())
+                    },
                     valueRange = 0f..musicState.maxVolume.coerceAtLeast(1).toFloat(),
                     modifier = Modifier
                         .weight(1f)

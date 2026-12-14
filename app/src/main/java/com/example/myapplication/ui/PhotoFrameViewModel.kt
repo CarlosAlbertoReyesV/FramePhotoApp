@@ -102,10 +102,12 @@ class PhotoFrameViewModel(
     }
 
     fun onGoogleAccountPicked(email: String) {
+        val cleanEmail = email.trim()
+        if (cleanEmail.isEmpty()) return
         viewModelScope.launch {
-            authRepository.signInWithGoogle(email)
+            authRepository.signInWithGoogle(cleanEmail)
             _uiState.update {
-                it.copy(statusMessage = "Signed in as $email")
+                it.copy(statusMessage = "Signed in as $cleanEmail")
             }
         }
     }
@@ -123,6 +125,7 @@ class PhotoFrameViewModel(
                 it.copy(
                     destination = AppDestination.SIGN_IN,
                     isPlaying = false,
+                    statusMessage = null,
                 )
             }
         }
@@ -142,6 +145,7 @@ class PhotoFrameViewModel(
                     currentPhotoIndex = startIndex.coerceIn(0, current.photos.lastIndex),
                     isPlaying = true,
                     destination = AppDestination.SLIDESHOW,
+                    statusMessage = null,
                 )
             }
         }
@@ -288,8 +292,10 @@ class PhotoFrameViewModel(
         }
     }
 
-    fun refreshMusicState() {
-        _uiState.update { it.copy(musicState = musicController.readState()) }
+    fun refreshMusicState(refreshInstallState: Boolean = false) {
+        _uiState.update {
+            it.copy(musicState = musicController.readState(refreshInstallState = refreshInstallState))
+        }
     }
 
     fun sendMusicCommand(command: MediaCommand) {
@@ -297,12 +303,19 @@ class PhotoFrameViewModel(
         viewModelScope.launch {
             delay(250L)
             refreshMusicState()
+            delay(500L)
+            refreshMusicState()
         }
     }
 
     fun setMusicVolume(volume: Int) {
-        musicController.setVolume(volume)
-        refreshMusicState()
+        val maxVol = _uiState.value.musicState.maxVolume.coerceAtLeast(1)
+        val clamped = volume.coerceIn(0, maxVol)
+        if (clamped == _uiState.value.musicState.currentVolume) return
+        musicController.setVolume(clamped)
+        _uiState.update {
+            it.copy(musicState = it.musicState.copy(currentVolume = clamped))
+        }
     }
 
     fun buildYouTubeMusicIntent(): Intent = musicController.buildOpenYouTubeMusicIntent()

@@ -38,7 +38,7 @@ fun PhotoFrameApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        viewModel.refreshMusicState()
+        viewModel.refreshMusicState(refreshInstallState = true)
     }
 
     val systemPhotoPickerLauncher = rememberLauncherForActivityResult(

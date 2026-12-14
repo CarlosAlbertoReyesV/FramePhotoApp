@@ -166,6 +166,47 @@ class PhotoFrameViewModelTest {
         assertEquals(AppDestination.STUDIO, vm.uiState.value.destination)
     }
 
+    @Test
+    fun blankEmailDoesNotEmitStatusAndOpeningSlideshowClearsPendingStatus() = runTest(testDispatcher) {
+        val env = TestEnv(initialPhotos = sampleList(2), signedIn = false)
+        val vm = env.createViewModel()
+        advanceUntilIdle()
+
+        vm.onGoogleAccountPicked("   ")
+        advanceUntilIdle()
+        assertEquals(AppDestination.SIGN_IN, vm.uiState.value.destination)
+        assertNull(vm.uiState.value.statusMessage)
+
+        vm.onGoogleAccountPicked("valid@gmail.com")
+        advanceUntilIdle()
+        assertEquals("Signed in as valid@gmail.com", vm.uiState.value.statusMessage)
+
+        vm.openSlideshow(0)
+        assertNull("Entering slideshow must clear stale Studio snackbar message", vm.uiState.value.statusMessage)
+    }
+
+    @Test
+    fun setMusicVolumeDeduplicatesUnchangedLevelAndMusicCommandPollsLateAudioChange() = runTest(testDispatcher) {
+        val env = TestEnv(initialPhotos = sampleList(2), signedIn = true)
+        val vm = env.createViewModel()
+        advanceUntilIdle()
+
+        // Initial volume in FakeMusicController is 8
+        vm.setMusicVolume(8)
+        assertEquals(0, env.music.setVolumeCalls)
+
+        vm.setMusicVolume(11)
+        vm.setMusicVolume(11)
+        assertEquals(1, env.music.setVolumeCalls)
+        assertEquals(11, vm.uiState.value.musicState.currentVolume)
+
+        // Simulate YouTube Music taking >250ms to start background audio after PLAY_PAUSE
+        env.music.activateAfterReads = 2
+        vm.sendMusicCommand(MediaCommand.PLAY_PAUSE)
+        advanceUntilIdle()
+        assertTrue("Second delayed poll should pick up active background audio", vm.uiState.value.musicState.isSystemMusicActive)
+    }
+
     private fun sampleList(count: Int): List<FramePhoto> =
         (1..count).map { idx ->
             FramePhoto(
@@ -248,11 +289,29 @@ class PhotoFrameViewModelTest {
 
     private class FakeMusicController : MusicController {
         var current = MusicCompanionState(isYouTubeMusicInstalled = true, isSystemMusicActive = false, currentVolume = 8, maxVolume = 15)
-        override fun readState(): MusicCompanionState = current
-        override fun dispatchCommand(command: MediaCommand) = Unit
+        var setVolumeCalls = 0
+        var activateAfterReads = -1
+        private var readsAfterTrigger = 0
+
+        override fun readState(refreshInstallState: Boolean): MusicCompanionState {
+            if (activateAfterReads > 0) {
+                readsAfterTrigger++
+                if (readsAfterTrigger >= activateAfterReads) {
+                    current = current.copy(isSystemMusicActive = true)
+                }
+            }
+            return current
+        }
+
+        override fun dispatchCommand(command: MediaCommand) {
+            readsAfterTrigger = 0
+        }
+
         override fun setVolume(volume: Int) {
+            setVolumeCalls++
             current = current.copy(currentVolume = volume)
         }
+
         override fun buildOpenYouTubeMusicIntent(): Intent = Intent()
     }
 }

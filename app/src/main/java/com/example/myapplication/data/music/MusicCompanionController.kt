@@ -21,7 +21,7 @@ data class MusicCompanionState(
 )
 
 interface MusicController {
-    fun readState(): MusicCompanionState
+    fun readState(refreshInstallState: Boolean = false): MusicCompanionState
     fun dispatchCommand(command: MediaCommand)
     fun setVolume(volume: Int)
     fun buildOpenYouTubeMusicIntent(): Intent
@@ -37,12 +37,19 @@ class AndroidMusicCompanionController(
 
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    @Volatile
+    private var cachedYouTubeMusicInstalled: Boolean? = null
 
-    override fun readState(): MusicCompanionState {
+    override fun readState(refreshInstallState: Boolean): MusicCompanionState {
+        val installed = if (refreshInstallState || cachedYouTubeMusicInstalled == null) {
+            (findYouTubeMusicLaunchIntent() != null).also { cachedYouTubeMusicInstalled = it }
+        } else {
+            cachedYouTubeMusicInstalled ?: false
+        }
         val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, maxVol)
         return MusicCompanionState(
-            isYouTubeMusicInstalled = findYouTubeMusicLaunchIntent() != null,
+            isYouTubeMusicInstalled = installed,
             isSystemMusicActive = audioManager.isMusicActive,
             currentVolume = curVol,
             maxVolume = maxVol,

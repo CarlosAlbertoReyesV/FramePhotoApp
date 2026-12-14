@@ -99,8 +99,11 @@ fun StudioScreen(
     LaunchedEffect(uiState.statusMessage) {
         val message = uiState.statusMessage
         if (!message.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(message)
-            onClearStatusMessage()
+            try {
+                snackbarHostState.showSnackbar(message)
+            } finally {
+                onClearStatusMessage()
+            }
         }
     }
 
