@@ -5,9 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.myapplication.ui.PhotoFrameApp
+import com.example.myapplication.ui.theme.AuraFrameTheme
 import android.graphics.Color as AndroidColor
 
 class MainActivity : ComponentActivity() {
@@ -18,10 +17,8 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                Surface {
-                    Text(text = "Aura Frame")
-                }
+            AuraFrameTheme {
+                PhotoFrameApp()
             }
         }
     }

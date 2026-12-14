@@ -147,6 +147,16 @@ class PhotoFrameViewModel(
         }
     }
 
+    fun selectPhoto(index: Int) {
+        _uiState.update { current ->
+            if (current.photos.isEmpty()) {
+                current.copy(currentPhotoIndex = 0)
+            } else {
+                current.copy(currentPhotoIndex = index.coerceIn(0, current.photos.lastIndex))
+            }
+        }
+    }
+
     fun exitSlideshow() {
         _uiState.update { current ->
             val target = if (current.session is UserSession.SignedIn) {

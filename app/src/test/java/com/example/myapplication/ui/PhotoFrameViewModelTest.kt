@@ -155,6 +155,17 @@ class PhotoFrameViewModelTest {
         assertEquals(SlideInterval.FIVE_SEC, vm.uiState.value.settings.interval)
     }
 
+    @Test
+    fun selectPhotoUpdatesPreviewIndexWithoutLeavingStudio() = runTest(testDispatcher) {
+        val env = TestEnv(initialPhotos = sampleList(3), signedIn = true)
+        val vm = env.createViewModel()
+        advanceUntilIdle()
+
+        vm.selectPhoto(2)
+        assertEquals(2, vm.uiState.value.currentPhotoIndex)
+        assertEquals(AppDestination.STUDIO, vm.uiState.value.destination)
+    }
+
     private fun sampleList(count: Int): List<FramePhoto> =
         (1..count).map { idx ->
             FramePhoto(
